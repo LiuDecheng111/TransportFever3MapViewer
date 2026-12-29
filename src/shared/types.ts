@@ -1,7 +1,7 @@
 // Shared data contracts between the save parser (browser worker & Node CLI),
 // share payload codec (client & server), local preview snapshots, and map viewer.
 
-export type SupportedSaveVersion = 568 | 585 | 596 | 598 | 599 | 601 | 602 | 603 | 604 | 605;
+export type SupportedSaveVersion = 568 | 585 | 596 | 598 | 599 | 601 | 602 | 603 | 604 | 605 | 614;
 
 export interface TerrainBounds {
   w: number;

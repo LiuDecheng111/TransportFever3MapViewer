@@ -764,7 +764,7 @@ export async function collectSave(
   }
   if (!routingFacts) warnings.push('未能验证存档线路记录');
   let terrainInference: ParsedMap['terrainInference'];
-  if (version !== 604 && version !== 605) terrainInference = {version: 1, status: 'unsupported'};
+  if (version < 604) terrainInference = {version: 1, status: 'unsupported'};
   else if (options.deferTerrain) options.deferTerrain(store);
   else if (options.loadTerrainModule) {
     progress('正在根据地图数据推测地形设置', .97);
@@ -814,7 +814,7 @@ export async function collectSave(
     if (!junctions.size) return [];
     const counts = typeCounts(ents);
     // Format 605 also uses value 2 in live crossing rows.
-    const maxCrossingState = version === 605 ? 2 : 1;
+    const maxCrossingState = version >= 605 ? 2 : 1;
     function rowEnd(p: number): number {
       const n = U(p), q = p + 4 + 4 * n, end = p + 20 + 8 * n;
       return n && n <= 256 && end <= size && U(q) === n - 1 && crossingTypes.has(U(end - 16)) && U(end - 12) <= maxCrossingState ? end : 0;
