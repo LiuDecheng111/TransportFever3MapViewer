@@ -1,4 +1,5 @@
 // One random identifier per browser and Hong Kong calendar day.
+import { STATIC_HOST } from '../shared/app-base.ts';
 type VisitEventType = 'page_view' | 'community_open' | 'shared_open' | 'local_open';
 interface VisitEventFields {
   map?: string;
@@ -21,7 +22,7 @@ export function setStatisticsChoice(allow: boolean): void {
 }
 
 function sendEvent(type: VisitEventType, fields?: VisitEventFields): void {
-  if (statisticsChoice() !== 'allow') return;
+  if (STATIC_HOST || statisticsChoice() !== 'allow') return;
   const day = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
   try {
     const stored = localStorage.getItem('tf3.daily-visit');

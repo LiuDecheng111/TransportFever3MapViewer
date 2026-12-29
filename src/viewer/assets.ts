@@ -1,4 +1,5 @@
 import type { MapData, NetworkEdge } from '../shared/types.ts';
+import { withBase } from '../shared/app-base.ts';
 
 // Map art from the TF3 asset pack (copied by tools/sync-assets.js): building top views and route cross-sections.
 
@@ -105,7 +106,7 @@ export interface IndexedInstances {
 
 let catalogPromise: Promise<AssetCatalog> | null = null;
 export const loadCatalog = (): Promise<AssetCatalog> =>
-  (catalogPromise ??= fetch('/assets/catalog.json')
+  (catalogPromise ??= fetch(withBase('/assets/catalog.json'))
     .then(r => (r.ok ? (r.json() as Promise<AssetCatalog>) : { buildings: {}, routes: {} }))
     .catch(() => ({ buildings: {}, routes: {} })));
 
@@ -114,7 +115,7 @@ const shapes = new Map<string, Promise<ParsedShape | null>>();
 export function loadShape(url: string): Promise<ParsedShape | null> {
   let promise = shapes.get(url);
   if (!promise) {
-    promise = fetch(url)
+    promise = fetch(withBase(url))
       .then(async r => (r.ok ? parseSvg(await r.text()) : null))
       .catch(() => null);
     shapes.set(url, promise);

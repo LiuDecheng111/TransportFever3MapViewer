@@ -4,6 +4,7 @@ import { pagedFileStore, StoreError, type RawStore } from './raw-store.ts';
 import { canCreateTemp, createTempSaveFile, sweepTempFiles, type TempSaveFile } from './opfs-temp.ts';
 import { snapshotMap } from '../shared/local-preview.ts';
 import type { MainToWorkerMessage, MapSnapshot, WorkerToMainMessage } from '../shared/types.ts';
+import { withBase } from '../shared/app-base.ts';
 
 const scope = globalThis as unknown as {
   onmessage: (event: MessageEvent<MainToWorkerMessage>) => void;
@@ -36,7 +37,7 @@ function errorMessage(err: unknown): string {
 }
 
 async function loadTerrainModule() {
-  const response = await fetch('/assets/terrain-inference/v1.wasm');
+  const response = await fetch(withBase('/assets/terrain-inference/v1.wasm'));
   if (!response.ok) throw new Error('Terrain module unavailable');
   const type = response.headers.get('content-type') || '';
   if (typeof WebAssembly.compileStreaming === 'function' && type.includes('application/wasm')) {

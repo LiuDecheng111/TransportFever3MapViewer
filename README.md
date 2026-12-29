@@ -31,6 +31,17 @@ The `tfmapviewer.top` job uploads the site and publication queue Workers from th
 
 To back out a release, use `git revert` on `main` and run the same workflow. Keep the live databases, map storage, and user writes in place.
 
+## GitHub Pages (static)
+
+The repository ships a static-only build for GitHub Pages. It has no server or `/api`: visitors open saves locally in the browser, while community maps and publishing are hidden.
+
+- Push the repository to GitHub (public, for GitHub Pages on the free plan).
+- Open **Settings → Pages** and set **Source** to **GitHub Actions**.
+- Pushing to `main` (or running **Actions → Deploy to GitHub Pages → Run workflow**) builds with `BASE_PATH=/<repository name>/` and publishes `dist/pages`.
+- The site is served at `https://<user>.github.io/<repository name>/`.
+
+Local build of the same copy: `BASE_PATH=/<repository name>/ node tools/build-pages.js`, then serve `dist/pages` under that path (unknown paths fall back to `404.html`).
+
 ## Development
 
 Run `npm run typecheck` and `npm test`. Optional private save fixtures are supplied through `TF3_SAMPLE_NEW`, `TF3_SAMPLE_OLD` and `TF3_GAME_DIR`. Tests that require unavailable fixtures report a skip.

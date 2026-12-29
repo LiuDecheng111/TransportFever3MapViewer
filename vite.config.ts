@@ -24,7 +24,17 @@ function englishShell(html: string): string {
 const englishRequest = siteLanguageResolver(process.env.ENGLISH_HOSTS);
 const apiPort = Number(process.env.API_PORT || process.env.PORT || 8091);
 
+// Optional sub-path hosting (e.g. GitHub Pages project sites) and static-only mode (no /api).
+const rawBase = process.env.BASE_PATH || '/';
+const appBase = rawBase.startsWith('/') ? (rawBase.endsWith('/') ? rawBase : rawBase + '/') : '/' + rawBase + '/';
+const staticHost = process.env.STATIC_HOST === '1';
+
 export default defineConfig({
+  base: appBase,
+  define: {
+    __TF3_BASE__: JSON.stringify(appBase),
+    __TF3_STATIC_HOST__: JSON.stringify(staticHost),
+  },
   plugins: [{
     name: 'english-shell',
     enforce: 'post',

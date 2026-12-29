@@ -1,4 +1,5 @@
 import { setHomeActive } from './home.ts';
+import { STATIC_HOST, stripBase, withBase } from '../shared/app-base.ts';
 import { ui } from '../viewer/site-language.ts';
 import { pageVisit, statisticsChoice, setStatisticsChoice } from './traffic.ts';
 import { forgetPublication, pendingPublications, publicationLabel, publicationStatus } from './publication.ts';
@@ -24,10 +25,10 @@ const language = $<HTMLSelectElement>('#site-language');
 language.add(new Option('简体中文', 'zh-CN'));
 language.add(new Option('English', 'en'));
 language.value = document.documentElement.lang;
-$('.site-language-control').hidden = false;
+if (!STATIC_HOST) $('.site-language-control').hidden = false;
 function refreshPrivacySettings(): void {
   const choice = statisticsChoice();
-  $('#stats-prompt').hidden = Boolean(choice) || location.pathname === '/privacy';
+  $('#stats-prompt').hidden = STATIC_HOST || Boolean(choice) || stripBase(location.pathname) === '/privacy';
   $('#stats-status').textContent = choice === 'allow'
     ? ui('当前已允许使用统计。', 'Usage statistics are on.')
     : ui('当前仅启用必要功能。', 'Only necessary features are enabled.');
@@ -154,7 +155,7 @@ $('#ov-retry').onclick = () => {
     location.reload();
     return;
   }
-  if (location.pathname === '/local' && viewerInstance?.retryLocal()) return;
+  if (stripBase(location.pathname) === '/local' && viewerInstance?.retryLocal()) return;
   route();
 };
 $('#cancel-edit').onclick = () => $<HTMLDialogElement>('#edit-dialog').close();
@@ -575,7 +576,7 @@ function showPage(id: string): void {
   if (id !== 'viewer') closeHeaderDisclosures();
   kofiNudge.onPageChange(id);
   for (const link of $$('.top a[data-link]')) {
-    if (link.getAttribute('href') === location.pathname) link.setAttribute('aria-current', 'page');
+    if (link.getAttribute('href') === stripBase(location.pathname)) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
 }
@@ -589,10 +590,10 @@ function showError(title: string, text: string): void {
 
 function navigate(path: string, replace = false, state: unknown = null): void {
   if (path === '/privacy' && !replace) {
-    if (location.pathname === path) return;
+    if (stripBase(location.pathname) === path) return;
     state = { openedPrivacyInApp: true };
   }
-  history[replace ? 'replaceState' : 'pushState'](state, '', path);
+  history[replace ? 'replaceState' : 'pushState'](state, '', withBase(path));
   route();
 }
 
@@ -657,15 +658,15 @@ function openFile(file: File | undefined): void {
     });
 }
 
-let documentRoute = location.pathname + location.search;
+let documentRoute = stripBase(location.pathname) + location.search;
 function route(): void {
   boardObserver?.disconnect();
-  if (location.pathname + location.search !== documentRoute) {
+  if (stripBase(location.pathname) + location.search !== documentRoute) {
     document.querySelectorAll('link[rel="canonical"], meta[name="description"], meta[property^="og:"]').forEach(node => node.remove());
     delete $('main').dataset.status;
-    documentRoute = location.pathname + location.search;
+    documentRoute = stripBase(location.pathname) + location.search;
   }
-  const path = location.pathname;
+  const path = stripBase(location.pathname);
   refreshPrivacySettings();
   pageVisit(path);
   document.title = ui('狂热运输3存档查看器', 'Transport Fever 3 Save Viewer');
@@ -675,6 +676,13 @@ function route(): void {
   viewerInstance?.onRouteChange(path);
   closeHeaderDisclosures();
   saveHelp.open = false;
+  if (STATIC_HOST && (path === '/community' || path === '/mine' || path.startsWith('/m/'))) {
+    showError(
+      ui('静态版不支持此功能', 'Not available on this static site'),
+      ui('这是托管在 GitHub Pages 的纯本地版，只能在浏览器里打开自己的存档。社区地图和在线分享需要自建服务器（Docker 或 Cloudflare）。', 'This static copy only opens saves locally in your browser. Community maps and link sharing need a self-hosted server (Docker or Cloudflare).'),
+    );
+    return;
+  }
   let m: RegExpMatchArray | null;
   if (['/', '/index.html', '/index.en.html'].includes(path)) showPage('home');
   else if (path === '/community') {
@@ -722,7 +730,7 @@ document.addEventListener('click', e => {
   const a = (e.target as Element | null)?.closest('a[data-link]') as HTMLAnchorElement | null;
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
   e.preventDefault();
-  navigate(a.pathname + a.search + a.hash);
+  navigate(stripBase(a.pathname) + a.search + a.hash);
 });
 window.addEventListener('popstate', route);
 
@@ -771,4 +779,8 @@ document.addEventListener('drop', e => {
   else openFile(e.dataTransfer.files[0]);
 });
 
+if (STATIC_HOST) {
+  // Static copy: community and publishing do not exist, so drop links to those pages.
+  $$('a[href="/community"], a[href="/mine"]').forEach(a => a.remove());
+}
 route();

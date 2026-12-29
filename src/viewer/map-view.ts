@@ -66,6 +66,7 @@ import type {
   FineShoreTile,
 } from './terrain.ts';
 import { iconCatalog } from './icons.ts';
+import { withBase } from '../shared/app-base.ts';
 import { indexShoreTiles } from '../shared/shore4.ts';
 import { industryDefinition } from './industries.ts';
 import { industryType } from '../shared/industry.ts';
@@ -401,7 +402,7 @@ function loadIcons(): void {
   for (const [id, { svg }] of Object.entries({ ...iconCatalog, warehouse: { svg: '/warehouse-marker.svg' } })) {
     const img = new Image(96, 96);
     img.onload = () => { iconImages.set(id, img); iconWaiters.forEach(f => f()); };
-    img.src = svg;
+    img.src = withBase(svg);
   }
 }
 
@@ -513,7 +514,7 @@ export function buildPoints(map: MapData, dictionary?: ResourceDictionary | null
       industry: t,
       planId: entry?.id,
       ...(isCleaningPlant(p.path) && { plan: {
-        svg: '/assets/cleaning-plant/' + (p.disableStation ? 'no-station' : 'normal') + '.svg',
+        svg: withBase('/assets/cleaning-plant/' + (p.disableStation ? 'no-station' : 'normal') + '.svg'),
         radius: 76,
       } }),
       icon,

@@ -24,6 +24,7 @@ import type { ApiError } from '../client/api.ts';
 import type { SaveInput, SaveLoadCallbacks, SaveLoadTask } from '../client/save-loader.ts';
 import { photoCover } from './map-cover.ts';
 import { readSnapshot } from '../shared/local-preview.ts';
+import { STATIC_HOST, stripBase } from '../shared/app-base.ts';
 import { loadCatalog } from './assets.ts';
 import { menuAssets, infrastructureLabel } from './infrastructure.ts';
 import { climates } from './climates.ts';
@@ -229,14 +230,14 @@ export function createViewerController(host: ViewerHost): ViewerController {
         return;
       }
       const orientationChanged = updateOrientation();
-      if (location.pathname === '/local') {
+      if (stripBase(location.pathname) === '/local') {
         rememberLocalView();
         if ($<HTMLDetailsElement>('#publish').open && (coverSource.value === 'view' || (orientationChanged && coverSource.value === 'whole')) && !local?.publishing) {
           clearCover();
           publishButton.disabled = true;
           coverTimer = setTimeout(() => { void prepareCover(); }, 150);
         }
-      } else if (sharedMapId && location.pathname === '/m/' + sharedMapId) {
+      } else if (sharedMapId && stripBase(location.pathname) === '/m/' + sharedMapId) {
         clearTimeout(cameraTimer);
         if (reason === 'resize') updateViewLink();
         else cameraTimer = setTimeout(updateViewLink, 120);
@@ -1664,14 +1665,14 @@ export function createViewerController(host: ViewerHost): ViewerController {
   function startPreview(input: SaveInput, name: string, options?: { confirmed?: boolean }): void {
     if (!options?.confirmed && !confirmReplaceLocal()) return;
     let cancelTarget: CancelTarget | null = null;
-    if (location.pathname === '/local' && local?.cancelTarget) cancelTarget = local.cancelTarget;
+    if (stripBase(location.pathname) === '/local' && local?.cancelTarget) cancelTarget = local.cancelTarget;
     else {
       const preview = local?.map && !local.published ? local : null;
-      const here = location.pathname + location.search + location.hash;
+      const here = stripBase(location.pathname) + location.search + location.hash;
       rememberLocalView();
       cancelTarget = {
-        back: location.pathname !== '/local',
-        path: location.pathname === '/local' && !preview ? '/' : here,
+        back: stripBase(location.pathname) !== '/local',
+        path: stripBase(location.pathname) === '/local' && !preview ? '/' : here,
         entry: history.state,
         preview,
       };
@@ -1695,7 +1696,7 @@ export function createViewerController(host: ViewerHost): ViewerController {
       status: [remote ? ui('正在获取 Mod Hub 存档', 'Fetching Mod Hub save') : ui('正在打开存档', 'Opening save'), null],
     };
     if (!remote) window.addEventListener('beforeunload', warnBeforeUnload);
-    host.navigate('/local', location.pathname === '/local', { id });
+    host.navigate('/local', stripBase(location.pathname) === '/local', { id });
     const report = (text: string, fraction: number | null = null, error?: boolean): void => {
       if (local !== session) return;
       local.status = [text, fraction, error];
@@ -1703,7 +1704,7 @@ export function createViewerController(host: ViewerHost): ViewerController {
         local.cancelTarget = null;
         window.removeEventListener('beforeunload', warnBeforeUnload);
       }
-      if (location.pathname === '/local') {
+      if (stripBase(location.pathname) === '/local') {
         overlay(local.name, text, fraction, error);
         $('#ov-cancel').hidden = !local.cancelTarget;
       }
@@ -1712,14 +1713,14 @@ export function createViewerController(host: ViewerHost): ViewerController {
       onSourceName(sourceName: string) {
         if (activeLoad !== task || local !== session) return;
         local.name = sourceName;
-        if (location.pathname === '/local') renderLocal();
+        if (stripBase(location.pathname) === '/local') renderLocal();
       },
       onChoices(choices: string[]) {
         if (activeLoad !== task || local !== session) return;
         window.removeEventListener('beforeunload', warnBeforeUnload);
         local.choices = choices;
         report(ui('请选择要预览的存档', 'Choose a save to preview'), null);
-        if (location.pathname === '/local') renderLocal();
+        if (stripBase(location.pathname) === '/local') renderLocal();
       },
       onProgress(progress: string, fraction: number | null) {
         if (activeLoad !== task || local !== session) return;
@@ -1741,7 +1742,7 @@ export function createViewerController(host: ViewerHost): ViewerController {
         if (session.snapshot) session.snapshot.terrainInference = estimate;
         session.refreshTerrainCard?.();
         delete session.refreshTerrainCard;
-        if (location.pathname !== '/local' || history.state?.id !== session.id) return;
+        if (stripBase(location.pathname) !== '/local' || history.state?.id !== session.id) return;
         if (session.saved && session.snapshot) {
           try { history.replaceState({ ...history.state, snapshot: session.snapshot }, ''); } catch { /* Keep the live result. */ }
         }
@@ -1754,12 +1755,12 @@ export function createViewerController(host: ViewerHost): ViewerController {
         if (terrainPending) session.terrainTask = task;
         if (!remote) openedLocalSave(local.map.sourceSha256);
         local.snapshot = snapshot;
-        if (location.pathname === '/local') {
+        if (stripBase(location.pathname) === '/local') {
           $('#ov-cancel').hidden = true;
           void dictionaryReady.then(() => {
-            if (location.pathname === '/local') renderLocal();
+            if (stripBase(location.pathname) === '/local') renderLocal();
           });
-        } else if (['/', '/mine', '/community'].includes(location.pathname)) {
+        } else if (['/', '/mine', '/community'].includes(stripBase(location.pathname))) {
           $('#resume-local').hidden = false;
         }
       },
@@ -1847,7 +1848,7 @@ export function createViewerController(host: ViewerHost): ViewerController {
     }
   }
   function rememberLocalView(): void {
-    if (!local?.map || local.map !== view.map || location.pathname !== '/local') return;
+    if (!local?.map || local.map !== view.map || stripBase(location.pathname) !== '/local') return;
     const state: LocalDraftState = {
       controls: snapshotControls(),
       metaExpanded: $('#meta-toggle').getAttribute('aria-expanded') === 'true',
@@ -1863,9 +1864,9 @@ export function createViewerController(host: ViewerHost): ViewerController {
     if (local.saved) try { sessionStorage.setItem('tf3.view.' + local.id, JSON.stringify(state)); } catch {}
   }
   for (const control of viewControls) {
-    control.addEventListener('change', () => { if (location.pathname === '/local') rememberLocalView(); });
+    control.addEventListener('change', () => { if (stripBase(location.pathname) === '/local') rememberLocalView(); });
     if (control instanceof HTMLInputElement && control.type !== 'checkbox') {
-      control.addEventListener('input', () => { if (location.pathname === '/local') rememberLocalView(); });
+      control.addEventListener('input', () => { if (stripBase(location.pathname) === '/local') rememberLocalView(); });
     }
   }
   $('#meta-toggle').addEventListener('change', rememberLocalView);
@@ -1897,7 +1898,7 @@ export function createViewerController(host: ViewerHost): ViewerController {
       return;
     }
     const { id, name = ui('本地预览', 'Local preview'), modhubUrl } = entry;
-    if (entry.draft && location.pathname === '/local') {
+    if (entry.draft && stripBase(location.pathname) === '/local') {
       const { draft: _consumed, ...cleanEntry } = entry;
       try { history.replaceState(cleanEntry, ''); } catch {}
     }
@@ -1930,14 +1931,14 @@ export function createViewerController(host: ViewerHost): ViewerController {
     } catch {
       if (local === current) {
         local = null;
-        if (location.pathname === '/local') {
+        if (stripBase(location.pathname) === '/local') {
           host.navigate('/', true);
           toast(ui('本地预览无法恢复，请重新选择存档。', 'Could not restore the local preview. Choose your save again.'), 6000);
         }
       }
       return;
     }
-    if (local === current && location.pathname === '/local') renderLocal();
+    if (local === current && stripBase(location.pathname) === '/local') renderLocal();
   }
 
   function readingNotes(map: MapData | null): HTMLElement[] {
@@ -2037,7 +2038,7 @@ export function createViewerController(host: ViewerHost): ViewerController {
         else if (state.camera === 'cover' || state.camera === 'contain') view.fit(state.camera);
       }
       if (!local.saved) saveLocalEntry();
-      publishDetails.hidden = local.remote;
+      publishDetails.hidden = local.remote || STATIC_HOST;
       if (reopenPanel) {
         const panel = popovers.find(p => p.id === reopenPanel && !p.hidden);
         if (panel) {
@@ -2047,7 +2048,7 @@ export function createViewerController(host: ViewerHost): ViewerController {
       }
       rememberLocalView();
     }
-    publishDetails.hidden = local.remote;
+    publishDetails.hidden = local.remote || STATIC_HOST;
     if (local.remote) {
       const modhubUrl = local.input && 'modhubUrl' in local.input ? local.input.modhubUrl : undefined;
       if (modhubUrl) {
@@ -2201,7 +2202,7 @@ export function createViewerController(host: ViewerHost): ViewerController {
       current.published = m;
       current.snapshot = current.input = current.map = current.uploadCover = null;
       try { sessionStorage.removeItem('tf3.view.' + current.id); } catch {}
-      if (local === current && location.pathname === '/local') {
+      if (local === current && stripBase(location.pathname) === '/local') {
         publishDetails.open = false;
         publishDetails.hidden = true;
         const camera = m.defaultCamera;
@@ -2210,7 +2211,7 @@ export function createViewerController(host: ViewerHost): ViewerController {
         if (camera) view.setCamera(camera.cx, camera.cy, camera.z, camera.angle);
         sharedMapId = m.id;
         renderSharedHeader(m, true);
-        pageVisit(location.pathname);
+        pageVisit(stripBase(location.pathname));
         viewedMap(m.id);
         toast(ui('发布成功', 'Map published'));
         host.onMapPublished?.();
@@ -2233,7 +2234,7 @@ export function createViewerController(host: ViewerHost): ViewerController {
         if (publishedOk && pendingLanguage && pendingLanguage !== document.documentElement.lang) {
           const nextLang = pendingLanguage;
           pendingLanguage = null;
-          if (sharedMapId && location.pathname === '/m/' + sharedMapId) saveSharedReloadState(sharedMapId);
+          if (sharedMapId && stripBase(location.pathname) === '/m/' + sharedMapId) saveSharedReloadState(sharedMapId);
           window.removeEventListener('beforeunload', warnBeforeUnload);
           host.applyLanguage(nextLang);
         }
@@ -2261,18 +2262,18 @@ export function createViewerController(host: ViewerHost): ViewerController {
     return view.framing === 'initial' ? '' : cameraHash();
   }
 
-  function shareUrl(id = location.pathname.slice(3)): string {
+  function shareUrl(id = stripBase(location.pathname).slice(3)): string {
     const hash = view.map ? cameraHash() : location.hash;
     return location.origin + '/m/' + id + (shareCamera.checked ? hash : '');
   }
 
   function updateViewLink(): void {
-    if (!view.map || !sharedMapId || location.pathname !== '/m/' + sharedMapId) return;
+    if (!view.map || !sharedMapId || stripBase(location.pathname) !== '/m/' + sharedMapId) return;
     const camera = sharedDefaultCamera;
     const atDefault = !location.hash && camera && camera.cx === view.cx && camera.cy === view.cy
       && camera.z === view.z && camera.angle === view.angle;
     const hash = atDefault ? '' : selectedCameraHash();
-    if (location.hash !== hash) history.replaceState(history.state, '', location.pathname + location.search + hash);
+    if (location.hash !== hash) history.replaceState(history.state, '', stripBase(location.pathname) + location.search + hash);
     shareUrlInput.value = shareUrl();
   }
 
@@ -2316,7 +2317,7 @@ export function createViewerController(host: ViewerHost): ViewerController {
 
   // ---- shared map page
   function renderSharedHeading(m: PublicMapRecord, map: MapData | null = view.map): void {
-    if (location.pathname !== '/m/' + m.id) return;
+    if (stripBase(location.pathname) !== '/m/' + m.id) return;
     document.title = m.title + ui(' · 狂热运输3存档查看器', ' · Transport Fever 3 Save Viewer');
     host.setMapHeading(
       m.title,
@@ -2330,7 +2331,7 @@ export function createViewerController(host: ViewerHost): ViewerController {
   }
 
   function renderSharedHeader(m: PublicMapRecord, openShare = false): void {
-    if (location.pathname !== '/m/' + m.id) return;
+    if (stripBase(location.pathname) !== '/m/' + m.id) return;
     renderSharedHeading(m, view.map);
     $('#v-actions').replaceChildren(
       voteButtons(m),
@@ -2430,7 +2431,7 @@ export function createViewerController(host: ViewerHost): ViewerController {
         return 'blocked';
       }
       view.stopCameraMotion();
-      if (sharedMapId && location.pathname === '/m/' + sharedMapId) {
+      if (sharedMapId && stripBase(location.pathname) === '/m/' + sharedMapId) {
         clearTimeout(cameraTimer);
         updateViewLink();
         saveSharedReloadState(sharedMapId);
@@ -2440,8 +2441,8 @@ export function createViewerController(host: ViewerHost): ViewerController {
         toast(ui('浏览器无法保存当前预览，请稍后再切换语言。', 'Your browser could not save this preview. Try switching languages later.'));
         return 'blocked';
       }
-      const openPanel = location.pathname === '/local' ? popovers.find(p => p.open)?.id : undefined;
-      if (location.pathname === '/local') {
+      const openPanel = stripBase(location.pathname) === '/local' ? popovers.find(p => p.open)?.id : undefined;
+      if (stripBase(location.pathname) === '/local') {
         rememberLocalView();
         saveLocalReloadPanel(local.id, openPanel);
       }
@@ -2456,7 +2457,7 @@ export function createViewerController(host: ViewerHost): ViewerController {
         uploadCover: local.uploadCover, draft,
       };
       try {
-        if (location.pathname === '/local') history.replaceState(entry, '');
+        if (stripBase(location.pathname) === '/local') history.replaceState(entry, '');
         else {
           const base = history.state && typeof history.state === 'object' ? history.state : {};
           history.replaceState({ ...base, resumePreview: entry }, '');
